@@ -1,0 +1,78 @@
+name: Mirror Wiki to GitHub Pages
+
+on:
+  workflow_dispatch:
+
+# دسترسی نوشتن
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install and Connect Cloudflare WARP
+        run: |
+          curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor -o /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
+          sudo apt-get update && sudo apt-get install -y cloudflare-warp
+          warp-cli registration new
+          sleep 5
+          warp-cli connect
+          sleep 5
+          warp-cli status
+
+      - name: Download website using wget
+        run: |
+          # پوشه موقت برای دانلود
+          rm -rf raw_mirror docs
+          mkdir -p raw_mirror
+          wget \
+            --mirror \
+            --page-requisites \
+            --adjust-extension \
+            --convert-links \
+            --restrict-file-names=windows \
+            --no-parent \
+            --wait=1 \
+            --random-wait \
+            --user-agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" \
+            --directory-prefix=raw_mirror \
+            https://kingdomsreborn.fandom.com/
+          
+      - name: Organize files for GitHub Pages
+        run: |
+          # این مهم‌ترین بخش است: انتقال محتوا به پوشه docs
+          # اول ببینیم پوشه آخر چه اسمی دارد (احتمالاً kingdomsreborn.fandom.com)
+          SITE_DIR=$(ls raw_mirror/)
+          echo "Found site directory: $SITE_DIR"
+          
+          # انتقال مستقیم محتویات به docs
+          mkdir -p docs
+          cp -r raw_mirror/$SITE_DIR/* docs/
+          cp -r raw_mirror/$SITE_DIR/.htaccess docs/ 2>/dev/null || true
+          
+          # نمایش محتویات docs برای اطمینان
+          echo "Contents of docs:"
+          ls -la docs/
+          echo "Looking for index.html:"
+          find docs/ -name "index.html" -type f
+
+      - name: Push to main branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          
+          # حذف فایل‌های قدیمی اگر exist
+          rm -rf raw_mirror
+          
+          git add docs/
+          git commit -m "Update wiki mirror for Pages - $(date +'%Y-%m-%d %H:%M:%S')" || echo "No changes to commit"
+          git push
