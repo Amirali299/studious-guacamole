@@ -3,7 +3,6 @@ name: Mirror Wiki to GitHub Pages
 on:
   workflow_dispatch:
 
-# دسترسی نوشتن
 permissions:
   contents: write
   pages: write
@@ -20,15 +19,22 @@ jobs:
 
       - name: Install and Connect Cloudflare WARP
         run: |
+          # نصب کلاینت WARP
           curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor -o /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
           echo "deb [arch=amd64 signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
           sudo apt-get update && sudo apt-get install -y cloudflare-warp
-          warp-cli registration new
+          
+          # ثبت‌نام با پذیرش خودکار ToS - این خط اصلاح شده
+          warp-cli registration new --accept-tos
           sleep 5
+          
+          # اتصال به WARP
           warp-cli connect
           sleep 5
+          
+          # بررسی وضعیت اتصال
           warp-cli status
-
+          
       - name: Download website using wget
         run: |
           # پوشه موقت برای دانلود
@@ -49,8 +55,7 @@ jobs:
           
       - name: Organize files for GitHub Pages
         run: |
-          # این مهم‌ترین بخش است: انتقال محتوا به پوشه docs
-          # اول ببینیم پوشه آخر چه اسمی دارد (احتمالاً kingdomsreborn.fandom.com)
+          # انتقال محتوا به پوشه docs
           SITE_DIR=$(ls raw_mirror/)
           echo "Found site directory: $SITE_DIR"
           
@@ -70,7 +75,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           
-          # حذف فایل‌های قدیمی اگر exist
+          # حذف فایل‌های موقت
           rm -rf raw_mirror
           
           git add docs/
