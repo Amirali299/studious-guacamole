@@ -1,0 +1,47 @@
+name: Mirror Website via WARP
+
+on:
+  # می‌توانید دستی اجرا کنید
+  workflow_dispatch:
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # گام اول: نصب و راه‌اندازی WARP
+      - name: Setup Cloudflare WARP
+        uses: fscarmen/warp-on-actions@v1.0
+        # این اکشن خودکار وارپ را نصب و فعال می‌کند.
+
+      # گام دوم: دانلود وبسایت از طریق WARP
+      - name: Download website using wget
+        run: |
+          wget \
+            --mirror \
+            --page-requisites \
+            --adjust-extension \
+            --convert-links \
+            --restrict-file-names=windows \
+            --no-parent \
+            --wait=1 \
+            --random-wait \
+            --user-agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" \
+            --directory-prefix=website_mirror \
+            https://kingdomsreborn.fandom.com/
+            
+      # گام سوم: ذخیره فایل‌های دانلود شده در یک شاخه جدید
+      - name: Create branch and push mirror
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          
+          BRANCH_NAME="mirror-website"
+          git checkout -b $BRANCH_NAME
+          
+          git add website_mirror/
+          git commit -m "Mirror website using WARP - $(date +'%Y-%m-%d %H:%M:%S')" || echo "No changes to commit"
+          
+          git push origin $BRANCH_NAME --force
